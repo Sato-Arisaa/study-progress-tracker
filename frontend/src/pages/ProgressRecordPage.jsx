@@ -49,6 +49,12 @@ function ProgressRecordPage() {
       return;
     }
     const bounds = getTextPageBounds(selected);
+    if (!bounds) {
+      setRangeError(selected.text_type === "video"
+        ? "オンライン講義の進捗記録は未対応です。ページ範囲のある教材を選んでください。"
+        : "教材のページ範囲を確認できません。別の教材を選んでください。");
+      return;
+    }
     setRangeError(
       validatePageRange(progressStartPage, progressEndPage, bounds)
     );
@@ -75,6 +81,12 @@ function ProgressRecordPage() {
     }
 
     const bounds = getTextPageBounds(selected);
+    if (!bounds) {
+      setSubmitError(selected.text_type === "video"
+        ? "オンライン講義の進捗記録は未対応です。"
+        : "ページ範囲のある教材を選択してください。");
+      return;
+    }
     const validation = validatePageRange(
       progressStartPage,
       progressEndPage,

@@ -6,8 +6,6 @@ import { useAuth } from "../contexts/AuthContext";
 
 import { signIn, signInWithGoogle, signUp } from "../services/authService";
 
-import { ensureUserProfile } from "../services/userService";
-
 import { getAuthErrorMessage, validateEmail } from "../utils/authErrors";
 
 
@@ -160,21 +158,11 @@ function LoginPage() {
 
     try {
 
-      const credential = isSignUp
-
-        ? await signUp(email.trim(), password)
-
-        : await signIn(email.trim(), password);
-
-
-
-      await ensureUserProfile(
-
-        credential.user.uid,
-
-        credential.user.email ?? email.trim()
-
-      );
+      if (isSignUp) {
+        await signUp(email.trim(), password);
+      } else {
+        await signIn(email.trim(), password);
+      }
 
       navigate(from, { replace: true });
 
@@ -202,15 +190,7 @@ function LoginPage() {
 
     try {
 
-      const credential = await signInWithGoogle();
-
-      await ensureUserProfile(
-
-        credential.user.uid,
-
-        credential.user.email ?? ""
-
-      );
+      await signInWithGoogle();
 
       navigate(from, { replace: true });
 
@@ -452,11 +432,7 @@ function LoginPage() {
 
             )}
 
-            <Link to="/progress/record" className="login-page__sub-link">
 
-              ログインせずに進む
-
-            </Link>
 
           </footer>
 

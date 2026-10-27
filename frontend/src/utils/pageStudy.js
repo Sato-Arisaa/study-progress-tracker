@@ -58,7 +58,8 @@ export function getEffectiveTextBounds(text, progressesForText) {
  */
 export function buildHeatmapBuckets(bounds, progressesForText, bucketSize = 5) {
   const { start, end } = bounds;
-  if (end < start) return [];
+  if (!Number.isInteger(start) || !Number.isInteger(end) || end < start ||
+      !Number.isInteger(bucketSize) || bucketSize < 1) return [];
 
   const n = Math.ceil((end - start + 1) / bucketSize);
   const counts = Array(n).fill(0);

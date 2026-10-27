@@ -1,7 +1,7 @@
 function TextSelect({ texts, value, onChange, disabled, loading }) {
   if (loading) {
     return (
-      <select className="form-select" disabled>
+      <select id="text" className="form-select" disabled>
         <option>教材を読み込み中...</option>
       </select>
     );
@@ -10,8 +10,7 @@ function TextSelect({ texts, value, onChange, disabled, loading }) {
   if (texts.length === 0) {
     return (
       <div className="form-hint form-hint--warning">
-        登録された教材（texts）がありません。教材登録画面で追加するか、Firestore
-        Console から texts コレクションにデータを追加してください。
+        登録された教材がありません。教材登録画面から追加してください。
       </div>
     );
   }

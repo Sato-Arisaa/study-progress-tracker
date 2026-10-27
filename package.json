@@ -1,0 +1,20 @@
+{
+  "name": "study-progress-personal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Personal continuation of a team-developed learning progress app",
+  "engines": { "node": ">=20 <23" },
+  "scripts": {
+    "emulators": "node scripts/emulators.mjs",
+    "test:rules": "node scripts/emulators.mjs test"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "5.0.2",
+    "firebase": "12.14.0",
+    "firebase-tools": "13.35.1"
+  },
+  "overrides": {
+    "universal-analytics": "0.5.3",
+    "@google-cloud/cloud-sql-connector": "1.6.1"
+  }
+}

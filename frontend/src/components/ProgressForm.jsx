@@ -27,12 +27,13 @@ function ProgressForm({
   const sliderMin = range?.start ?? 1;
   const sliderMax =
     range?.end ?? Math.max(100, displayEnd, progressStartPage);
-  const sliderDisabled = submitting || texts.length === 0 || !textId;
+  const sliderDisabled = submitting || texts.length === 0 || !textId || !range;
 
   const canSubmit =
     !submitting &&
     texts.length > 0 &&
     textId &&
+    range &&
     !rangeError;
 
   const rangeHint = range
@@ -40,7 +41,7 @@ function ProgressForm({
     : "開始・終了で学習範囲を記録します。";
 
   return (
-    <form className="progress-form" onSubmit={onSubmit} noValidate>
+    <form className="progress-form" onSubmit={onSubmit} noValidate aria-label="学習範囲の記録">
       <div className="form-group">
         <label htmlFor="text" className="form-label">
           教材 <span className="required">*</span>
@@ -67,6 +68,8 @@ function ProgressForm({
           学習範囲（開始ページ） <span className="required">*</span>
           <span className="progress-value">
             <input
+              id="progressStartNumber"
+              aria-label="開始ページ（数値）"
               type="number"
               className="page-number-input"
               min={sliderMin}
@@ -86,6 +89,7 @@ function ProgressForm({
         </label>
         <input
           id="progressStartPage"
+          aria-label="開始ページ（スライダー）"
           type="range"
           className="form-range"
           min={sliderMin}
@@ -113,6 +117,8 @@ function ProgressForm({
           学習範囲（終了ページ） <span className="required">*</span>
           <span className="progress-value">
             <input
+              id="progressEndNumber"
+              aria-label="終了ページ（数値）"
               type="number"
               className="page-number-input"
               min={sliderMin}
@@ -133,6 +139,7 @@ function ProgressForm({
         </label>
         <input
           id="progressEndPage"
+          aria-label="終了ページ（スライダー）"
           type="range"
           className="form-range"
           min={sliderMin}

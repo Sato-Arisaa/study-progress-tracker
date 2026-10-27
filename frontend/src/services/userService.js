@@ -1,33 +1,25 @@
-import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import { assertCurrentUser } from "./serviceSession";
 
-const USERS_COLLECTION = "users";
-
-/**
- * @param {string} uid
- * @param {string} mailAddress
- */
 export async function ensureUserProfile(uid, mailAddress) {
-  const ref = doc(db, USERS_COLLECTION, uid);
-  const snap = await getDoc(ref);
-
-  if (!snap.exists()) {
-    await setDoc(ref, {
-      mail_address: mailAddress,
-      created_at: serverTimestamp(),
-    });
-  } else if (snap.data().mail_address !== mailAddress && mailAddress) {
-    await setDoc(ref, { mail_address: mailAddress }, { merge: true });
-  }
-
+  assertCurrentUser(uid);
+  const ref = doc(db, "users", uid);
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(ref);
+    assertCurrentUser(uid);
+    if (!snap.exists()) {
+      transaction.set(ref, { mail_address: mailAddress, created_at: serverTimestamp() });
+    } else if (snap.data().mail_address !== mailAddress) {
+      transaction.update(ref, { mail_address: mailAddress });
+    }
+  });
   return getUserProfile(uid);
 }
 
-/**
- * @param {string} uid
- */
 export async function getUserProfile(uid) {
-  const snap = await getDoc(doc(db, USERS_COLLECTION, uid));
-  if (!snap.exists()) return null;
-  return { id: snap.id, ...snap.data() };
+  assertCurrentUser(uid);
+  const snap = await getDoc(doc(db, "users", uid));
+  assertCurrentUser(uid);
+  return snap.exists() ? { ...snap.data(), id: snap.id } : null;
 }

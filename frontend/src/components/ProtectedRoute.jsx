@@ -1,3 +1,4 @@
+import { cloneElement } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 
@@ -17,7 +18,8 @@ function ProtectedRoute({ children }) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
-  return children;
+  // A different account receives a fresh page state, not the previous user's data.
+  return cloneElement(children, { key: user.uid });
 }
 
 export default ProtectedRoute;

@@ -5,7 +5,8 @@
  * @returns {number | null} 0〜100 の進捗％（参考表示用）
  */
 export function progressPercent(page, range) {
-  if (!range || range.end <= range.start) return null;
+  if (!range || range.end < range.start) return null;
+  if (range.start === range.end) return page >= range.end ? 100 : 0;
   const pct = Math.round(
     ((page - range.start) / (range.end - range.start)) * 100
   );

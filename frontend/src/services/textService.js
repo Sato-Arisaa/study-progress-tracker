@@ -1,37 +1,25 @@
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import { assertCurrentUser, requireUserId } from "./serviceSession";
 
-const TEXTS_COLLECTION = "texts";
-
-function mapTextDoc(doc) {
-  const d = doc.data();
-  const { text_range: _omitRange, ...rest } = d;
+function mapTextDoc(item) {
+  const { text_range: _omitRange, ...data } = item.data();
   return {
-    id: doc.id,
-    text_name: rest.text_name ?? "（無題）",
-    text_type: rest.text_type ?? "",
-    user_id: rest.user_id ?? "",
-    ...rest,
+    text_name: data.text_name ?? "（無題）",
+    text_type: data.text_type ?? "",
+    ...data,
+    id: item.id,
   };
 }
 
-function sortTexts(list) {
-  return list.sort((a, b) => a.text_name.localeCompare(b.text_name, "ja"));
-}
-
 export async function fetchTexts() {
-  const snapshot = await getDocs(collection(db, TEXTS_COLLECTION));
-  return sortTexts(snapshot.docs.map(mapTextDoc));
+  return fetchTextsByUserId(requireUserId());
 }
 
-/**
- * @param {string} userId
- */
 export async function fetchTextsByUserId(userId) {
-  const q = query(
-    collection(db, TEXTS_COLLECTION),
-    where("user_id", "==", userId)
-  );
-  const snapshot = await getDocs(q);
-  return sortTexts(snapshot.docs.map(mapTextDoc));
+  assertCurrentUser(userId);
+  const snapshot = await getDocs(query(collection(db, "texts"), where("user_id", "==", userId)));
+  assertCurrentUser(userId);
+  return snapshot.docs.map(mapTextDoc)
+    .sort((a, b) => a.text_name.localeCompare(b.text_name, "ja"));
 }

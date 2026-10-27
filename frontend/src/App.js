@@ -22,6 +22,7 @@ import ProgressRecordPage from "./pages/ProgressRecordPage";
 import ProgressDisplayPage from "./pages/progress_display";
 
 import TaskPage from "./pages/TaskPage";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 import "./App.css";
 
@@ -151,14 +152,14 @@ function AppRoutes() {
           element={<Navigate to="/progress/display" replace />}
         />
 
-        <Route path="/progress/record" element={<ProgressRecordPage />} />
+        <Route path="/progress/record" element={<ProtectedRoute><ProgressRecordPage /></ProtectedRoute>} />
 
-        <Route path="/progress/display" element={<ProgressDisplayPage />} />
+        <Route path="/progress/display" element={<ProtectedRoute><ProgressDisplayPage /></ProtectedRoute>} />
 
-        <Route path="/text/register" element={<TextRegistPage />} />
+        <Route path="/text/register" element={<ProtectedRoute><TextRegistPage /></ProtectedRoute>} />
 
         <Route
-          path="/tasks" element={<TaskPage />} />
+          path="/tasks" element={<ProtectedRoute><TaskPage /></ProtectedRoute>} />
       </Routes>
     </div>
   );
