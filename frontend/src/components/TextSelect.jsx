@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 function TextSelect({ texts, value, onChange, disabled, loading }) {
   if (loading) {
     return (
@@ -10,7 +12,8 @@ function TextSelect({ texts, value, onChange, disabled, loading }) {
   if (texts.length === 0) {
     return (
       <div className="form-hint form-hint--warning">
-        登録された教材がありません。教材登録画面から追加してください。
+        最初の教材を登録しましょう。
+        <Link className="success-link" to="/text/register">教材を登録する</Link>
       </div>
     );
   }

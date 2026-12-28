@@ -1,6 +1,7 @@
 import TextSelect from "./TextSelect";
+import { Link } from "react-router-dom";
 import { getTextPageBounds } from "../utils/pageStudy";
-import { progressPercent } from "../utils/textRange";
+import { getTextTypeLabel } from "../utils/textRange";
 
 function ProgressForm({
   texts,
@@ -20,17 +21,16 @@ function ProgressForm({
   submitSuccess,
 }) {
   const selectedText = texts.find((t) => t.id === textId);
-  const range = selectedText ? getTextPageBounds(selectedText) : null;
-  const displayEnd = Math.max(progressStartPage, progressEndPage);
-  const percent = range ? progressPercent(displayEnd, range) : null;
+  const range = selectedText?.text_type !== "video" ? getTextPageBounds(selectedText) : null;
 
   const sliderMin = range?.start ?? 1;
-  const sliderMax =
-    range?.end ?? Math.max(100, displayEnd, progressStartPage);
-  const sliderDisabled = submitting || texts.length === 0 || !textId || !range;
+  const sliderMax = range?.end ?? 100;
+  const sliderDisabled = submitting || textsLoading || texts.length === 0 || !textId || !range;
+  const sliderValue = (value) => Math.min(sliderMax, Math.max(sliderMin, Number(value) || sliderMin));
 
   const canSubmit =
     !submitting &&
+    !textsLoading &&
     texts.length > 0 &&
     textId &&
     range &&
@@ -50,13 +50,13 @@ function ProgressForm({
           texts={texts}
           value={textId}
           onChange={onTextChange}
-          disabled={submitting}
+          disabled={submitting || textsLoading}
           loading={textsLoading}
         />
         {selectedText && (
           <div className="form-hint">
             {selectedText.text_type && (
-              <span>種別: {selectedText.text_type} / </span>
+              <span>種別: {getTextTypeLabel(selectedText.text_type)} / </span>
             )}
             <span>{rangeHint}</span>
           </div>
@@ -64,7 +64,7 @@ function ProgressForm({
       </div>
 
       <div className="form-group">
-        <label htmlFor="progressStartPage" className="form-label">
+        <label htmlFor="progressStartNumber" className="form-label">
           学習範囲（開始ページ） <span className="required">*</span>
           <span className="progress-value">
             <input
@@ -76,12 +76,9 @@ function ProgressForm({
               max={sliderMax}
               step={1}
               value={progressStartPage}
-              onChange={(e) =>
-                onProgressStartPageChange(Number(e.target.value))
-              }
-              onBlur={(e) => {
-                e.currentTarget.value = String(progressStartPage);
-              }}
+              onChange={(e) => onProgressStartPageChange(e.target.value)}
+              aria-describedby={rangeError ? "page-range-error" : undefined}
+              aria-invalid={Boolean(rangeError)}
               disabled={sliderDisabled}
             />
             <span> ページ</span>
@@ -95,10 +92,7 @@ function ProgressForm({
           min={sliderMin}
           max={sliderMax}
           step={1}
-          value={Math.min(
-            Math.max(progressStartPage, sliderMin),
-            sliderMax
-          )}
+          value={sliderValue(progressStartPage)}
           onChange={(e) =>
             onProgressStartPageChange(Number(e.target.value))
           }
@@ -113,7 +107,7 @@ function ProgressForm({
       </div>
 
       <div className="form-group">
-        <label htmlFor="progressEndPage" className="form-label">
+        <label htmlFor="progressEndNumber" className="form-label">
           学習範囲（終了ページ） <span className="required">*</span>
           <span className="progress-value">
             <input
@@ -125,16 +119,12 @@ function ProgressForm({
               max={sliderMax}
               step={1}
               value={progressEndPage}
-              onChange={(e) =>
-                onProgressEndPageChange(Number(e.target.value))
-              }
-              onBlur={(e) => {
-                e.currentTarget.value = String(progressEndPage);
-              }}
+              onChange={(e) => onProgressEndPageChange(e.target.value)}
+              aria-describedby={rangeError ? "page-range-error" : undefined}
+              aria-invalid={Boolean(rangeError)}
               disabled={sliderDisabled}
             />
             <span> ページ</span>
-            {percent !== null && `（到達目安 ${percent}%）`}
           </span>
         </label>
         <input
@@ -145,10 +135,7 @@ function ProgressForm({
           min={sliderMin}
           max={sliderMax}
           step={1}
-          value={Math.min(
-            Math.max(progressEndPage, sliderMin),
-            sliderMax
-          )}
+          value={sliderValue(progressEndPage)}
           onChange={(e) => onProgressEndPageChange(Number(e.target.value))}
           disabled={sliderDisabled}
           required
@@ -156,7 +143,13 @@ function ProgressForm({
       </div>
 
       {rangeError && (
-        <p className="form-hint form-hint--error">{rangeError}</p>
+        <p id="page-range-error" className="form-hint form-hint--error" role="alert">{rangeError}</p>
+      )}
+
+      {range && !rangeError && (
+        <p className="study-page-count" role="status">
+          今回の学習ページ数: {Number(progressEndPage) - Number(progressStartPage) + 1} ページ
+        </p>
       )}
 
       <div className="form-group">
@@ -187,6 +180,7 @@ function ProgressForm({
       {submitSuccess && (
         <div className="alert alert--success" role="status">
           進捗を保存しました。
+          <Link className="success-link" to="/progress/display">進捗一覧へ戻る</Link>
         </div>
       )}
 

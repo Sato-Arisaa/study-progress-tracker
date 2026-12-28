@@ -1,3 +1,7 @@
+export function getTextTypeLabel(type) {
+  return { textbook: "教科書", workbook: "問題集", video: "オンライン講義" }[type] ?? "教材";
+}
+
 /**
  * 単一ページの到達％（教材に start_page/end_page がある場合）
  * @param {number} page

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { createText } from "../services/textCreateService";
 import "./text_regist.css";
 
@@ -9,12 +10,14 @@ export default function MaterialRegistration() {
   const [endPage, setEndPage] = useState('');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [registeredText, setRegisteredText] = useState(null);
 
   // 送信処理 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
     setMessage('');
+    setRegisteredText(null);
 
     const title = materialTitle.trim();
     if (!title || title.length > 120) {
@@ -40,7 +43,8 @@ export default function MaterialRegistration() {
 
     setSubmitting(true);
     try {
-      await createText(registrationData);
+      const id = await createText(registrationData);
+      setRegisteredText(materialType === 'video' ? null : { id, start });
       setMessage("登録が完了しました！");
       setMaterialTitle('');
       setStartPage('');
@@ -146,6 +150,14 @@ export default function MaterialRegistration() {
             </div>
           )}
         </div>
+
+        {registeredText && (
+          <p className="registration-next">
+            <Link className="btn btn--primary" to={`/progress/record?${new URLSearchParams({
+              textId: registeredText.id, page: String(registeredText.start),
+            })}`}>この教材の進捗を記録する</Link>
+          </p>
+        )}
 
         <button type="submit" className="button"
           disabled={
