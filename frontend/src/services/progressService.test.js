@@ -78,7 +78,7 @@ test("削除は所有者を確認した記録1件のみを対象にする", asyn
   await expect(deleteProgress("record")).resolves.toBe("record");
   expect(deleteDoc).toHaveBeenCalledTimes(1);
   expect(deleteDoc).toHaveBeenCalledWith({ path: "progresses/record", id: "record" });
-  expect(getDoc).toHaveBeenCalledTimes(1);
+  expect(getDoc.mock.calls.map(([ref]) => ref.path)).toEqual(["progresses/record", "texts/book"]);
   expect(updateDoc).not.toHaveBeenCalled();
   expect(addDoc).not.toHaveBeenCalled();
 });
@@ -144,3 +144,31 @@ test.each([[updateProgress, updateDoc], [deleteProgress, deleteDoc]])(
     write.mockRejectedValueOnce(new Error("network-error"));
     await expect(action("record", valid)).rejects.toThrow("network-error");
   });
+
+test.each([createProgress, updateProgress, deleteProgress])("保存直前の教材がアーカイブ済みなら記録の作成・編集・削除を拒否する", async (action) => {
+  getDoc.mockImplementation(async (ref) => snapshot(ref.path.startsWith("progresses/") ? record : { ...material, archived: true }));
+  const result = action === createProgress ? action({ textId: "book", ...valid }) : action("record", valid);
+  await expect(result).rejects.toThrow("アーカイブ済み");
+  expect(addDoc).not.toHaveBeenCalled();
+  expect(updateDoc).not.toHaveBeenCalled();
+  expect(deleteDoc).not.toHaveBeenCalled();
+});
+
+test("復元された教材では再び全記録操作が可能になる", async () => {
+  getDoc.mockImplementation(async (ref) => snapshot(ref.path.startsWith("progresses/") ? record : { ...material, archived: false }));
+  await createProgress({ textId: "book", ...valid });
+  await updateProgress("record", valid);
+  await deleteProgress("record");
+  expect(addDoc).toHaveBeenCalledTimes(1);
+  expect(updateDoc).toHaveBeenCalledTimes(1);
+  expect(deleteDoc).toHaveBeenCalledTimes(1);
+});
+
+test("削除時の教材取得中に認証が変わった場合も削除しない", async () => {
+  getDoc.mockResolvedValueOnce(snapshot(record)).mockImplementationOnce(async () => {
+    auth.currentUser = null;
+    return snapshot(material);
+  });
+  await expect(deleteProgress("record")).rejects.toThrow("ログイン");
+  expect(deleteDoc).not.toHaveBeenCalled();
+});

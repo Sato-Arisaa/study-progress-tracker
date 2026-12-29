@@ -945,6 +945,81 @@ body {
   outline-offset: 3px;
 }
 
+.text-view-switch,
+.text-management__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.text-view-switch {
+  margin-bottom: 1.25rem;
+}
+
+.text-view-switch .btn[aria-pressed="true"] {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.text-management {
+  margin-top: 1.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.text-management__buttons[hidden] {
+  display: none;
+}
+
+.text-view-switch .btn,
+.text-management__buttons .btn {
+  min-height: 44px;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.9rem;
+}
+
+.text-view-switch .btn:disabled,
+.text-management__buttons .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.text-management__panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.text-management__panel input {
+  min-width: 0;
+  min-height: 44px;
+}
+
+.text-management__panel h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.text-archived-badge {
+  display: inline-block;
+  margin: 0.75rem 0 0;
+  padding: 0.25rem 0.5rem;
+  background: #f1f5f9;
+  color: #475569;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.text-view-switch :focus-visible,
+.text-management :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
 @media (max-width: 480px) {
   .page {
     padding: 1.5rem 1rem 2rem;
@@ -976,5 +1051,14 @@ body {
 
   .study-history__actions .btn {
     flex: 1 1 100%;
+  }
+
+  .text-view-switch .btn,
+  .text-management__buttons .btn {
+    flex: 1 1 100%;
+  }
+
+  .text-management__panel {
+    padding: 0.75rem;
   }
 }

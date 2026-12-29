@@ -108,7 +108,8 @@ test("material title, type and integer page bounds are validated", async () => {
   }
   await createMaterial();
   await assertFails(updateDoc(doc(alice, "texts", "book"), { user_id: "bob" }));
-  await assertFails(updateDoc(doc(alice, "texts", "book"), { text_name: "変更" }));
+  await assertSucceeds(updateDoc(doc(alice, "texts", "book"), { text_name: "変更" }));
+  assert.equal((await getDoc(doc(alice, "texts", "book"))).data().text_name, "変更");
   await assertFails(deleteDoc(doc(alice, "texts", "book")));
 });
 
@@ -228,9 +229,124 @@ test("updates still validate the referenced material's ownership, type and curre
   for (const id of ["video", "foreign", "missing", "offset"]) {
     const ref = doc(alice, "progresses", id);
     await assertFails(updateDoc(ref, { page_end: 20 }));
-    // 所有者は壊れた参照を持つ自分の記録も削除できる。
-    await assertSucceeds(deleteDoc(ref));
+    // 削除でも教材の所有権・アーカイブ状態を確認する仕様に変更。
+    if (id === "foreign" || id === "missing") await assertFails(deleteDoc(ref));
+    else await assertSucceeds(deleteDoc(ref));
   }
+});
+
+test("renaming a material preserves its ID, type, bounds, owner and all study records", async () => {
+  await createMaterial();
+  const ref = doc(alice, "texts", "book");
+  await setDoc(doc(alice, "progresses", "record"), progressData({ labels: ["復習"] }));
+  const beforeText = (await getDoc(ref)).data();
+  const beforeRecord = (await getDoc(doc(alice, "progresses", "record"))).data();
+  await assertSucceeds(updateDoc(ref, { text_name: "新しい教材名" }));
+  assert.deepEqual((await getDoc(ref)).data(), { ...beforeText, text_name: "新しい教材名" });
+  assert.deepEqual((await getDoc(doc(alice, "progresses", "record"))).data(), beforeRecord);
+  await createMaterial("video", { text_type: "video", start_page: null, end_page: null });
+  await assertSucceeds(updateDoc(doc(alice, "texts", "video"), { text_name: "新しい講義名" }));
+  await assertSucceeds(updateDoc(ref, { text_name: "あ".repeat(120) }));
+});
+
+test("material creation accepts legacy or false archive state and rejects archived or invalid state", async () => {
+  await assertSucceeds(createMaterial("legacy"));
+  await assertSucceeds(createMaterial("active", { archived: false }));
+  for (const [index, archived] of [true, null, "false", 0, [], {}].entries()) {
+    await assertFails(createMaterial(`invalid-state-${index}`, { archived }));
+  }
+  const result = await getDocs(query(collection(alice, "texts"), where("user_id", "==", "alice")));
+  assert.equal(result.size, 2);
+});
+
+test("material updates reject invalid names, archive types, protected fields and physical deletion", async () => {
+  await createMaterial();
+  const ref = doc(alice, "texts", "book");
+  const before = (await getDoc(ref)).data();
+  for (const text_name of ["", " ", "　", "\u00a0", "x".repeat(121), null, 1]) {
+    await assertFails(updateDoc(ref, { text_name }));
+    await assertFails(createMaterial(`invalid-name-${String(text_name).length}-${typeof text_name}`, { text_name }));
+  }
+  for (const changes of [
+    { archived: "true" }, { archived: null }, { archived: 1 }, { archived: [] },
+    { user_id: "bob" }, { text_type: "workbook" }, { start_page: 2 }, { end_page: 99 },
+    { extra: true }, { text_name: deleteField() }, { user_id: deleteField() },
+    { start_page: deleteField() }, { end_page: deleteField() }, { text_type: deleteField() },
+  ]) await assertFails(updateDoc(ref, changes));
+  await assertFails(deleteDoc(ref));
+  assert.deepEqual((await getDoc(ref)).data(), before);
+});
+
+test("archiving preserves readable records, blocks all record mutations and restoring enables them", async () => {
+  await createMaterial();
+  const textRef = doc(alice, "texts", "book");
+  const recordRef = doc(alice, "progresses", "record");
+  await setDoc(recordRef, progressData({ labels: ["復習"] }));
+  const before = (await getDoc(recordRef)).data();
+  await assertSucceeds(updateDoc(textRef, { archived: true }));
+  assert.deepEqual((await assertSucceeds(getDoc(recordRef))).data(), before);
+  const archivedRecords = await assertSucceeds(getDocs(query(collection(alice, "progresses"), where("user_id", "==", "alice"))));
+  assert.equal(archivedRecords.size, 1);
+  await assertFails(setDoc(doc(alice, "progresses", "new"), progressData()));
+  await assertFails(updateDoc(recordRef, { page_end: 20 }));
+  await assertFails(deleteDoc(recordRef));
+  await assertSucceeds(updateDoc(textRef, { archived: false }));
+  assert.deepEqual((await getDoc(recordRef)).data(), before);
+  await assertSucceeds(setDoc(doc(alice, "progresses", "new"), progressData()));
+  await assertSucceeds(updateDoc(recordRef, { page_end: 20, labels: [] }));
+  assert.deepEqual((await getDoc(recordRef)).data().updated_at, before.updated_at);
+  await assertSucceeds(deleteDoc(recordRef));
+  const remaining = await getDocs(query(collection(alice, "progresses"), where("user_id", "==", "alice")));
+  assert.deepEqual(remaining.docs.map((item) => item.id), ["new"]);
+});
+
+test("an archived material permits only explicit restoration without any simultaneous changes", async () => {
+  await createMaterial();
+  const ref = doc(alice, "texts", "book");
+  await updateDoc(ref, { archived: true });
+  for (const changes of [
+    { text_name: "変更" }, { archived: false, text_name: "変更" }, { archived: deleteField() },
+    { archived: true }, { archived: false, end_page: 90 }, { archived: false, extra: true },
+  ]) await assertFails(updateDoc(ref, changes));
+  await assertFails(deleteDoc(ref));
+  assert.equal((await getDoc(ref)).data().archived, true);
+  await assertSucceeds(updateDoc(ref, { archived: false }));
+  await assertSucceeds(updateDoc(ref, { text_name: "復元後の変更" }));
+});
+
+test("unauthenticated users and other owners cannot rename, archive or restore a material", async () => {
+  await createMaterial();
+  for (const client of [bob, guest]) {
+    const ref = doc(client, "texts", "book");
+    await assertFails(updateDoc(ref, { text_name: "変更" }));
+    await assertFails(updateDoc(ref, { archived: true }));
+  }
+  await updateDoc(doc(alice, "texts", "book"), { archived: true });
+  for (const client of [bob, guest]) {
+    await assertFails(updateDoc(doc(client, "texts", "book"), { archived: false }));
+    await assertFails(deleteDoc(doc(client, "texts", "book")));
+  }
+});
+
+test("atomic batches cannot archive a material while creating, updating or deleting its records", async () => {
+  await createMaterial();
+  const textRef = doc(alice, "texts", "book");
+  const recordRef = doc(alice, "progresses", "record");
+  await setDoc(recordRef, progressData());
+  for (const action of ["create", "update", "delete"]) {
+    const batch = writeBatch(alice);
+    batch.update(textRef, { archived: true });
+    if (action === "create") batch.set(doc(alice, "progresses", "new"), progressData());
+    else if (action === "update") batch.update(recordRef, { page_end: 20 });
+    else batch.delete(recordRef);
+    await assertFails(batch.commit());
+  }
+  assert.equal("archived" in (await getDoc(textRef)).data(), false);
+  await updateDoc(textRef, { archived: true });
+  const restoration = writeBatch(alice);
+  restoration.update(textRef, { archived: false });
+  restoration.set(doc(alice, "progresses", "new"), progressData());
+  await assertSucceeds(restoration.commit());
 });
 
 test("progress cannot reference another user's material, a video or an invalid page range", async () => {

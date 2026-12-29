@@ -3,6 +3,7 @@ import { db } from "../lib/firebase";
 import { assertCurrentUser, assertOwned, documentId, requireUserId } from "./serviceSession";
 import { getTextPageBounds, normalizeProgressLabels } from "../utils/pageStudy";
 import { validatePageRange } from "../utils/textRange";
+import { isTextArchived } from "../utils/textMetadata";
 
 function progressChanges(material, data) {
   if (material.text_type === "video") throw new Error("オンライン講義の進捗記録にはまだ対応していません");
@@ -20,7 +21,9 @@ function progressChanges(material, data) {
 async function ownedMaterial(textId, uid) {
   const snapshot = await getDoc(doc(db, "texts", documentId(textId)));
   assertCurrentUser(uid);
-  return assertOwned(snapshot, uid, "教材");
+  const material = assertOwned(snapshot, uid, "教材");
+  if (isTextArchived(material)) throw new Error("アーカイブ済みの教材には記録できません。復元してから操作してください");
+  return material;
 }
 
 async function ownedProgress(progressId, uid) {
@@ -62,7 +65,8 @@ export async function updateProgress(progressId, data) {
 
 export async function deleteProgress(progressId) {
   const uid = requireUserId();
-  const { ref } = await ownedProgress(progressId, uid);
+  const { ref, record } = await ownedProgress(progressId, uid);
+  await ownedMaterial(record.text_id, uid);
   assertCurrentUser(uid);
   await deleteDoc(ref);
   assertCurrentUser(uid);

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import ProgressForm from "../components/ProgressForm";
 import { createProgress } from "../services/progressService";
 import { fetchTexts } from "../services/textService";
 import { getTextPageBounds, parseLabelInput } from "../utils/pageStudy";
 import { validatePageRange } from "../utils/textRange";
+import { isTextArchived } from "../utils/textMetadata";
 
 function ProgressRecordPage() {
   const [searchParams] = useSearchParams();
@@ -23,6 +24,7 @@ function ProgressRecordPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const activeTexts = useMemo(() => texts.filter((text) => !isTextArchived(text)), [texts]);
 
   const loadTexts = useCallback(async () => {
     const current = ++requestId.current;
@@ -51,10 +53,12 @@ function ProgressRecordPage() {
     const params = new URLSearchParams(query);
     const requestedId = params.get("textId");
     // fetchTexts は本人の教材だけを取得する。URLのIDを直接信用しない。
-    const selected = texts.find((text) => text.id === requestedId);
+    const requestedText = texts.find((text) => text.id === requestedId);
+    const selected = isTextArchived(requestedText) ? null : requestedText;
     setTextId(selected?.id ?? "");
-    setInitialNotice(requestedId && !selected
-      ? "指定された教材が見つかりません。ご自身の教材を選択してください。" : null);
+    setInitialNotice(isTextArchived(requestedText)
+      ? "指定された教材はアーカイブ済みです。進捗一覧で復元してから記録してください。"
+      : requestedId && !selected ? "指定された教材が見つかりません。ご自身の教材を選択してください。" : null);
     const bounds = selected?.text_type !== "video" ? getTextPageBounds(selected) : null;
     const rawPage = params.get("page");
     const page = rawPage !== null && /^\d+$/u.test(rawPage) ? Number(rawPage) : NaN;
@@ -70,7 +74,7 @@ function ProgressRecordPage() {
     setSubmitError(null);
   }, [query, texts, textsLoading, textsError]);
 
-  const selected = texts.find((text) => text.id === textId);
+  const selected = activeTexts.find((text) => text.id === textId);
   const bounds = selected?.text_type !== "video" ? getTextPageBounds(selected) : null;
   const rangeError = !selected ? null : !bounds
     ? selected.text_type === "video"
@@ -86,8 +90,8 @@ function ProgressRecordPage() {
   };
 
   const handleTextChange = (id) => {
-    setTextId(id);
-    const text = texts.find((item) => item.id === id);
+    const text = activeTexts.find((item) => item.id === id);
+    setTextId(text?.id ?? "");
     const start = getTextPageBounds(text)?.start ?? 1;
     setProgressStartPage(String(start));
     setProgressEndPage(String(start));
@@ -136,7 +140,8 @@ function ProgressRecordPage() {
       {initialNotice && <p className="form-hint" role="status">{initialNotice}</p>}
       {!textsError && <section className="card">
         <ProgressForm
-          texts={texts}
+          texts={activeTexts}
+          allTextsArchived={texts.length > 0 && activeTexts.length === 0}
           textsLoading={textsLoading}
           textId={textId}
           onTextChange={handleTextChange}
