@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import PageHeatmap from "../components/PageHeatmap";
+import ProgressRecordActions from "../components/ProgressRecordActions";
 import { fetchTexts } from "../services/textService";
-import { fetchProgresses } from "../services/progressService";
+import { deleteProgress, fetchProgresses, updateProgress } from "../services/progressService";
 import { getProgressRecordRange, getTextPageBounds } from "../utils/pageStudy";
 import { summarizeStudy } from "../utils/studySummary";
 import { getTextTypeLabel } from "../utils/textRange";
@@ -31,6 +32,14 @@ function ProgressDisplayPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const requestId = useRef(0);
+  const [operation, setOperation] = useState(null);
+  const operationRef = useRef(null);
+  const [mutationBusy, setMutationBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [mutationError, setMutationError] = useState(null);
+  const [feedback, setFeedback] = useState(null);
+  const returnFocus = useRef(null);
+  const restoreFocus = useRef(false);
 
   const load = useCallback(async () => {
     const current = ++requestId.current;
@@ -57,6 +66,77 @@ function ProgressDisplayPage() {
     return () => { requestId.current += 1; };
   }, [load]);
 
+  useEffect(() => {
+    if (!operation && restoreFocus.current) {
+      returnFocus.current?.focus({ preventScroll: true });
+      restoreFocus.current = false;
+    }
+  }, [operation]);
+
+  const beginOperation = (recordId, mode, button) => {
+    if (busyRef.current || operationRef.current) return;
+    const next = { recordId, mode };
+    operationRef.current = next;
+    setOperation(next);
+    returnFocus.current = button;
+    setMutationError(null);
+    setFeedback(null);
+  };
+
+  const closeOperation = () => {
+    operationRef.current = null;
+    restoreFocus.current = true;
+    setOperation(null);
+    setMutationError(null);
+  };
+
+  const cancelOperation = () => {
+    if (!busyRef.current) closeOperation();
+  };
+
+  const saveRecord = async (id, changes) => {
+    if (busyRef.current || operationRef.current?.recordId !== id || operationRef.current?.mode !== "edit") return;
+    busyRef.current = true;
+    setMutationBusy(true);
+    setMutationError(null);
+    const current = requestId.current;
+    try {
+      const updated = await updateProgress(id, changes);
+      if (current !== requestId.current) return;
+      setProgresses((list) => list.map((record) => record.id === id ? { ...record, ...updated } : record));
+      setFeedback("学習記録を更新しました。");
+      closeOperation();
+    } catch {
+      if (current === requestId.current) setMutationError("学習記録を更新できませんでした。接続と入力内容を確認して、もう一度お試しください。");
+    } finally {
+      busyRef.current = false;
+      if (current === requestId.current) setMutationBusy(false);
+    }
+  };
+
+  const deleteRecord = async (id) => {
+    if (busyRef.current || operationRef.current?.recordId !== id || operationRef.current?.mode !== "delete") return;
+    busyRef.current = true;
+    setMutationBusy(true);
+    setMutationError(null);
+    const current = requestId.current;
+    const historySummary = returnFocus.current?.closest("details")?.querySelector("summary");
+    try {
+      await deleteProgress(id);
+      if (current !== requestId.current) return;
+      // 範囲ではなくIDで1件だけ除外する。重複する別記録はそのまま残す。
+      setProgresses((list) => list.filter((record) => record.id !== id));
+      returnFocus.current = historySummary;
+      setFeedback("学習記録を削除しました。");
+      closeOperation();
+    } catch {
+      if (current === requestId.current) setMutationError("学習記録を削除できませんでした。接続を確認して、もう一度お試しください。");
+    } finally {
+      busyRef.current = false;
+      if (current === requestId.current) setMutationBusy(false);
+    }
+  };
+
   const rows = useMemo(() => {
     const byTextId = new Map();
     for (const record of progresses) {
@@ -76,6 +156,8 @@ function ProgressDisplayPage() {
         <h1 className="page-title">進捗表示</h1>
         <p className="page-description">学習済みのページと、次に取り組むページを確認できます。</p>
       </header>
+
+      {feedback && <p className="alert alert--success" role="status">{feedback}</p>}
 
       {error && <div className="alert alert--error" role="alert">
         {error}
@@ -136,6 +218,10 @@ function ProgressDisplayPage() {
                       <div><RecordRange record={record} /></div>
                       <div>ラベル: {Array.isArray(record.labels) && record.labels.length > 0
                         ? record.labels.join("・") : "なし"}</div>
+                      <ProgressRecordActions text={text} record={record}
+                        recordDate={<RecordDate value={record.updated_at} />} recordRange={<RecordRange record={record} />}
+                        operation={operation} busy={mutationBusy} error={mutationError}
+                        onBegin={beginOperation} onCancel={cancelOperation} onSave={saveRecord} onDelete={deleteRecord} />
                     </li>)}
                   </ol>}
               </details>

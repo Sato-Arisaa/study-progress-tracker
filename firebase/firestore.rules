@@ -36,6 +36,28 @@ service cloud.firestore {
     }
 
     match /progresses/{progressId} {
+      function validLabel(label) {
+        return label is string && label.size() <= 40
+          // Rulesのtrimだけでは除けない全角空白等も、JavaScriptのtrimに合わせて拒否する。
+          && !label.matches('[\\s\\p{Zs}\\x{000B}\\x{2028}\\x{2029}\\x{FEFF}]*');
+      }
+      function validLabelAt(labels, index) {
+        return labels.size() <= index || validLabel(labels[index]);
+      }
+      // Rulesにはループがないため、上限20件の全要素を検証する。
+      function validLabels(data) {
+        return !('labels' in data) || (data.labels is list && data.labels.size() <= 20
+          && validLabelAt(data.labels, 0) && validLabelAt(data.labels, 1)
+          && validLabelAt(data.labels, 2) && validLabelAt(data.labels, 3)
+          && validLabelAt(data.labels, 4) && validLabelAt(data.labels, 5)
+          && validLabelAt(data.labels, 6) && validLabelAt(data.labels, 7)
+          && validLabelAt(data.labels, 8) && validLabelAt(data.labels, 9)
+          && validLabelAt(data.labels, 10) && validLabelAt(data.labels, 11)
+          && validLabelAt(data.labels, 12) && validLabelAt(data.labels, 13)
+          && validLabelAt(data.labels, 14) && validLabelAt(data.labels, 15)
+          && validLabelAt(data.labels, 16) && validLabelAt(data.labels, 17)
+          && validLabelAt(data.labels, 18) && validLabelAt(data.labels, 19));
+      }
       function validProgress(data) {
         let material = get(/databases/$(database)/documents/texts/$(data.text_id)).data;
         return data.keys().hasAll(['text_id', 'user_id', 'page_start', 'page_end', 'updated_at'])
@@ -45,12 +67,16 @@ service cloud.firestore {
           && data.page_start is int && data.page_end is int
           && data.page_start >= material.start_page && data.page_end <= material.end_page
           && data.page_start >= 1 && data.page_start <= data.page_end
-          && (!('labels' in data) || (data.labels is list && data.labels.size() <= 20))
-          && data.updated_at == request.time;
+          && validLabels(data) && data.updated_at is timestamp;
       }
       allow read: if owns(resource.data);
-      allow create: if owns(request.resource.data) && validProgress(request.resource.data);
-      allow update, delete: if false;
+      allow create: if owns(request.resource.data) && validProgress(request.resource.data)
+        && request.resource.data.updated_at == request.time;
+      allow update: if owns(resource.data) && owns(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['page_start', 'page_end', 'labels'])
+        && validProgress(request.resource.data)
+        && request.resource.data.updated_at == resource.data.updated_at;
+      allow delete: if owns(resource.data);
     }
 
     match /tasks/{taskId} {
