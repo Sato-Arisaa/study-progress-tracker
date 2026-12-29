@@ -96,3 +96,13 @@ export function parseLabelInput(raw) {
     .filter(Boolean)
     .slice(0, 20);
 }
+
+/** 新規登録・編集で共通のラベル検証と正規化。空配列は全削除を表す。 */
+export function normalizeProgressLabels(labels = []) {
+  if (!Array.isArray(labels) || labels.length > 20 || labels.some(
+    (label) => typeof label !== "string" || !label.trim() || label.trim().length > 40
+  )) {
+    throw new Error("ラベルは各40文字以内で20個まで指定してください");
+  }
+  return [...new Set(labels.map((label) => label.trim()))];
+}

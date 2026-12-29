@@ -1,11 +1,14 @@
 import { addDoc, collection } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { requireUserId, assertCurrentUser } from "./serviceSession";
+import { normalizeTextName } from "../utils/textMetadata";
 
 export async function createText(data) {
   const uid = requireUserId();
-  const name = typeof data.text_name === "string" ? data.text_name.trim() : "";
-  if (!name || name.length > 120) throw new Error("教材名は1〜120文字で入力してください");
+  const name = normalizeTextName(data.text_name);
+  if (data.archived !== undefined && data.archived !== false) {
+    throw new Error("新しい教材はアーカイブ状態で登録できません");
+  }
   if (!["textbook", "workbook", "video"].includes(data.text_type)) {
     throw new Error("教材の形式を選択してください");
   }

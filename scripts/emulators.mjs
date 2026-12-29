@@ -6,7 +6,8 @@ const testing = process.argv[2] === "test";
 const args = [
   fileURLToPath(new URL("../node_modules/firebase-tools/lib/bin/firebase.js", import.meta.url)),
   testing ? "emulators:exec" : "emulators:start",
-  "--config", "firebase/firebase.json", "--project", "demo-study-progress",
+  "--config", testing ? "firebase/firebase.test.json" : "firebase/firebase.json",
+  "--project", testing ? "demo-study-progress-rules-test" : "demo-study-progress",
   "--only", testing ? "firestore" : "auth,firestore",
 ];
 if (testing) args.push("node --test --test-concurrency=1 tests/firestore.rules.test.mjs");

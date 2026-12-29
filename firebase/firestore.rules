@@ -4,6 +4,7 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function owns(data) { return signedIn() && data.user_id == request.auth.uid; }
     function title(value) { return value is string && value.size() > 0 && value.size() <= 120; }
+    function activeText(data) { return data.get('archived', false) == false; }
 
     match /users/{uid} {
       allow get: if signedIn() && uid == request.auth.uid;
@@ -21,8 +22,10 @@ service cloud.firestore {
     match /texts/{textId} {
       function validText(data) {
         return data.keys().hasAll(['text_name', 'text_type', 'start_page', 'end_page', 'user_id'])
-          && data.keys().hasOnly(['text_name', 'text_type', 'start_page', 'end_page', 'user_id'])
+          && data.keys().hasOnly(['text_name', 'text_type', 'start_page', 'end_page', 'user_id', 'archived'])
+          && (!('archived' in data) || data.archived is bool)
           && title(data.text_name)
+          && !data.text_name.matches('[\\s\\p{Zs}\\x{000B}\\x{2028}\\x{2029}\\x{FEFF}]*')
           && data.text_type in ['textbook', 'workbook', 'video']
           && (
             (data.text_type == 'video' && data.start_page == null && data.end_page == null)
@@ -31,26 +34,60 @@ service cloud.firestore {
           );
       }
       allow read: if owns(resource.data);
-      allow create: if owns(request.resource.data) && validText(request.resource.data);
-      allow update, delete: if false;
+      allow create: if owns(request.resource.data) && validText(request.resource.data) && activeText(request.resource.data);
+      allow update: if owns(resource.data) && validText(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text_name', 'archived'])
+        && (activeText(resource.data) || (resource.data.archived == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['archived'])
+          && request.resource.data.archived == false));
+      allow delete: if false;
     }
 
     match /progresses/{progressId} {
+      function validLabel(label) {
+        return label is string && label.size() <= 40
+          // Rulesのtrimだけでは除けない全角空白等も、JavaScriptのtrimに合わせて拒否する。
+          && !label.matches('[\\s\\p{Zs}\\x{000B}\\x{2028}\\x{2029}\\x{FEFF}]*');
+      }
+      function validLabelAt(labels, index) {
+        return labels.size() <= index || validLabel(labels[index]);
+      }
+      // Rulesにはループがないため、上限20件の全要素を検証する。
+      function validLabels(data) {
+        return !('labels' in data) || (data.labels is list && data.labels.size() <= 20
+          && validLabelAt(data.labels, 0) && validLabelAt(data.labels, 1)
+          && validLabelAt(data.labels, 2) && validLabelAt(data.labels, 3)
+          && validLabelAt(data.labels, 4) && validLabelAt(data.labels, 5)
+          && validLabelAt(data.labels, 6) && validLabelAt(data.labels, 7)
+          && validLabelAt(data.labels, 8) && validLabelAt(data.labels, 9)
+          && validLabelAt(data.labels, 10) && validLabelAt(data.labels, 11)
+          && validLabelAt(data.labels, 12) && validLabelAt(data.labels, 13)
+          && validLabelAt(data.labels, 14) && validLabelAt(data.labels, 15)
+          && validLabelAt(data.labels, 16) && validLabelAt(data.labels, 17)
+          && validLabelAt(data.labels, 18) && validLabelAt(data.labels, 19));
+      }
       function validProgress(data) {
-        let material = get(/databases/$(database)/documents/texts/$(data.text_id)).data;
+        // 同じバッチ内で教材がアーカイブされる場合も、書き込み後の状態で判定する。
+        let material = getAfter(/databases/$(database)/documents/texts/$(data.text_id)).data;
         return data.keys().hasAll(['text_id', 'user_id', 'page_start', 'page_end', 'updated_at'])
           && data.keys().hasOnly(['text_id', 'user_id', 'page_start', 'page_end', 'labels', 'updated_at'])
-          && data.text_id is string && owns(material)
+          && data.text_id is string && owns(material) && activeText(material)
           && material.text_type in ['textbook', 'workbook']
           && data.page_start is int && data.page_end is int
           && data.page_start >= material.start_page && data.page_end <= material.end_page
           && data.page_start >= 1 && data.page_start <= data.page_end
-          && (!('labels' in data) || (data.labels is list && data.labels.size() <= 20))
-          && data.updated_at == request.time;
+          && validLabels(data) && data.updated_at is timestamp;
       }
       allow read: if owns(resource.data);
-      allow create: if owns(request.resource.data) && validProgress(request.resource.data);
-      allow update, delete: if false;
+      allow create: if owns(request.resource.data) && validProgress(request.resource.data)
+        && request.resource.data.updated_at == request.time;
+      allow update: if owns(resource.data) && owns(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['page_start', 'page_end', 'labels'])
+        && validProgress(request.resource.data)
+        && request.resource.data.updated_at == resource.data.updated_at;
+      allow delete: if owns(resource.data)
+        && owns(getAfter(/databases/$(database)/documents/texts/$(resource.data.text_id)).data)
+        && activeText(getAfter(/databases/$(database)/documents/texts/$(resource.data.text_id)).data);
     }
 
     match /tasks/{taskId} {

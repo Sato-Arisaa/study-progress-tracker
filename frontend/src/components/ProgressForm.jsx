@@ -2,10 +2,12 @@ import TextSelect from "./TextSelect";
 import { Link } from "react-router-dom";
 import { getTextPageBounds } from "../utils/pageStudy";
 import { getTextTypeLabel } from "../utils/textRange";
+import { isTextArchived } from "../utils/textMetadata";
 
 function ProgressForm({
   texts,
   textsLoading,
+  allTextsArchived = false,
   textId,
   onTextChange,
   progressStartPage,
@@ -20,7 +22,7 @@ function ProgressForm({
   submitError,
   submitSuccess,
 }) {
-  const selectedText = texts.find((t) => t.id === textId);
+  const selectedText = texts.find((t) => t.id === textId && !isTextArchived(t));
   const range = selectedText?.text_type !== "video" ? getTextPageBounds(selectedText) : null;
 
   const sliderMin = range?.start ?? 1;
@@ -52,6 +54,7 @@ function ProgressForm({
           onChange={onTextChange}
           disabled={submitting || textsLoading}
           loading={textsLoading}
+          allTextsArchived={allTextsArchived}
         />
         {selectedText && (
           <div className="form-hint">

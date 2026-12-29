@@ -847,6 +847,179 @@ body {
   text-underline-offset: 3px;
 }
 
+/* 履歴内の編集・削除。狭い画面では折り返して操作領域を確保する。 */
+.study-history__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.study-history__actions[hidden] {
+  display: none;
+}
+
+.study-history__actions .btn {
+  min-height: 44px;
+  padding: 0.65rem 1rem;
+}
+
+.study-history__actions .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn--danger-text {
+  color: #b91c1c;
+  background: #fff;
+  border: 1px solid #fecaca;
+}
+
+.btn--danger {
+  color: #fff;
+  background: #b91c1c;
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: #991b1b;
+}
+
+.btn--danger-text:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+.progress-edit-form,
+.progress-delete-confirm {
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.progress-edit-fields {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.progress-edit-fields legend {
+  padding: 0 0 0.5rem;
+  font-weight: 600;
+}
+
+.progress-edit-pages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.progress-edit-form input {
+  min-width: 0;
+  min-height: 44px;
+}
+
+.progress-delete-confirm h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.progress-delete-confirm dl {
+  margin: 0.75rem 0;
+}
+
+.progress-delete-confirm dt {
+  font-weight: 600;
+}
+
+.progress-delete-confirm dd {
+  margin: 0 0 0.5rem;
+}
+
+.study-history :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.text-view-switch,
+.text-management__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.text-view-switch {
+  margin-bottom: 1.25rem;
+}
+
+.text-view-switch .btn[aria-pressed="true"] {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.text-management {
+  margin-top: 1.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.text-management__buttons[hidden] {
+  display: none;
+}
+
+.text-view-switch .btn,
+.text-management__buttons .btn {
+  min-height: 44px;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.9rem;
+}
+
+.text-view-switch .btn:disabled,
+.text-management__buttons .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.text-management__panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.text-management__panel input {
+  min-width: 0;
+  min-height: 44px;
+}
+
+.text-management__panel h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.text-archived-badge {
+  display: inline-block;
+  margin: 0.75rem 0 0;
+  padding: 0.25rem 0.5rem;
+  background: #f1f5f9;
+  color: #475569;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.text-view-switch :focus-visible,
+.text-management :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
 @media (max-width: 480px) {
   .page {
     padding: 1.5rem 1rem 2rem;
@@ -865,5 +1038,27 @@ body {
   .progress-form .progress-value {
     flex-basis: 100%;
     margin: 0.35rem 0 0;
+  }
+
+  .progress-edit-pages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .progress-edit-form,
+  .progress-delete-confirm {
+    padding: 0.75rem;
+  }
+
+  .study-history__actions .btn {
+    flex: 1 1 100%;
+  }
+
+  .text-view-switch .btn,
+  .text-management__buttons .btn {
+    flex: 1 1 100%;
+  }
+
+  .text-management__panel {
+    padding: 0.75rem;
   }
 }
